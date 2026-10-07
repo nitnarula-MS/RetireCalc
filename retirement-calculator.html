@@ -48,6 +48,7 @@ th,td{border:1px solid var(--line);padding:5px 8px;text-align:right;white-space:
 th{background:var(--out);position:sticky;top:0;color:var(--text);font-size:10.5px;}
 td:first-child,th:first-child{text-align:center;position:sticky;left:0;background:var(--card);}
 .tblwrap{overflow-x:auto;max-height:70vh;overflow-y:auto;border:1px solid var(--line);border-radius:8px;}
+#results{max-width:none;width:100vw;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);padding:0 16px;box-sizing:border-box;}
 .neg{color:var(--danger);}
 .summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px;}
 .stat{background:var(--out);border-radius:8px;padding:10px;}
@@ -155,8 +156,9 @@ details summary{cursor:pointer;font-size:12px;color:var(--sub);margin-bottom:8px
 <label class="lbl">Blended return during retirement (%/yr) <input id="retRate" type="number" value="6"></label>
 <label class="lbl">RRSP mandatory full-withdrawal age <input id="mandAge" type="number" value="71"></label>
 <label class="lbl">RRSP→TFSA top-up per person ($/yr) <input id="rrspToTfsa" type="number" value="7000"></label>
+<label class="lbl">Tax-efficient RRSP ceiling, per person ($/yr taxable income) <input id="rrspCeiling" type="number" value="53891"></label>
 </div>
-<div class="note">Withdrawal order: RRSP first, then Cash, then TFSA last. Every year from retirement until the RRSP mandatory age above, an extra amount is pulled from RRSP beyond what's needed for spending and moved into TFSA, up to the per-person annual limit — shifting money out of taxable RRSP room into tax-free TFSA room while it's still available. TFSA and Cash withdrawals are never taxed; once the RRSP is fully drawn down, only CPP and OAS (after any clawback) remain taxable.</div>
+<div class="note">Withdrawal order: RRSP first, then Cash tops up any shortfall, then TFSA is tapped last. Each year, RRSP withdrawals are topped up (beyond what's needed for spending) to fill the low-tax bracket ceiling set above — keeping that year's tax at or near its minimum — unless that's not enough to fully drain the RRSP by the mandatory age, in which case the pace needed to finish on time takes priority instead. Any amount pulled beyond spending needs is sheltered in TFSA first (up to the per-person annual limit), then banked in Cash. TFSA and Cash withdrawals are never taxed; once RRSP is fully drawn down, only CPP and OAS (after any clawback) remain taxable.</div>
 </div>
 
 <div class="card">
@@ -170,7 +172,7 @@ details summary{cursor:pointer;font-size:12px;color:var(--sub);margin-bottom:8px
 <label class="lbl">OAS clawback threshold ($) <input id="oasThresh" type="number" value="95323"></label>
 <label class="lbl">OAS clawback rate (%) <input id="oasClawRate" type="number" value="15"></label>
 </div>
-<div class="note">Withdrawal order: Cash, then RRSP, then TFSA last — so TFSA growth is preserved as long as possible. CPP is never income-tested. OAS is, per person, above the threshold. Combined federal+Ontario 2026 approximate tax brackets are built in (income split evenly across the household, mimicking pension splitting) — not a tax return, a planning estimate.</div>
+<div class="note">CPP is never income-tested. OAS is, per person, above the threshold. Combined federal+Ontario 2026 approximate tax brackets are built in (income split evenly across the household, mimicking pension splitting) — not a tax return, a planning estimate.</div>
 </div>
 
 <button onclick="run()">Calculate</button>
@@ -348,21 +350,38 @@ function run(){
     if(mandatory>0) mandatoryDone=true;
 
     const netNeed = spend - oasGross - cppInc - heldRent + majExp - respProceeds;
-    const cashAvail = cash + saleProceeds + mandatory;
     const rrspAvail = mandatory>0 ? 0 : rrsp;
-    const rrspUsed = Math.min(netNeed, rrspAvail);
-    const remAfterRrsp = Math.max(0, netNeed-rrspAvail);
+
+    // RRSP is withdrawn first. Each year it's topped up to fill the low-tax bracket (so tax
+    // stays at or near its minimum) — unless that's not enough to fully drain the RRSP by the
+    // mandatory age, in which case the straight-line pace-to-deplete-by-71 amount wins instead,
+    // even if that pushes into a higher bracket for a year.
+    const ceiling = num($('#rrspCeiling').value);
+    const minRequired = (mandatory===0 && rrspAvail>0 && age<mandAge) ? rrspAvail/Math.max(1,mandAge-age) : 0;
+    const roomInLowBracket = Math.max(0, ceiling*n - (cppInc+oasGross+heldRent));
+    const topUpLimit = num($('#rrspToTfsa').value)*n;
+
+    // Priority 1: cover this year's spending need from RRSP.
+    const rrspForSpend = Math.min(Math.max(netNeed,0), rrspAvail);
+    const remainingAfterSpend = rrspAvail - rrspForSpend;
+    // Priority 2: the RRSP->TFSA top-up happens every year for sure, up to the per-person limit,
+    // ahead of any tax-bracket optimization.
+    const topUp = Math.min(remainingAfterSpend, topUpLimit);
+    const remainingAfterTopUp = remainingAfterSpend - topUp;
+    // Priority 3: only beyond that, draw further (into Cash) if needed to fill the low-tax
+    // bracket or to stay on pace to fully deplete the RRSP by the mandatory age.
+    const target = (mandatory===0 && rrspAvail>0 && age<mandAge) ? Math.max(minRequired, Math.min(roomInLowBracket, rrspAvail)) : 0;
+    const extraToCash = Math.min(remainingAfterTopUp, Math.max(0, target-rrspForSpend-topUp));
+    const rrspUsed = rrspForSpend+topUp+extraToCash;
+
+    // Any spending need RRSP couldn't cover (e.g. RRSP already depleted) comes from Cash, then TFSA.
+    const remAfterRrsp = Math.max(0, netNeed-rrspForSpend);
+    const cashAvail = cash + saleProceeds + mandatory + extraToCash;
     const cashUsed = Math.min(remAfterRrsp, cashAvail);
     const remAfterCash = Math.max(0, remAfterRrsp-cashAvail);
     const tfsaUsed = Math.min(remAfterCash, tfsa);
 
-    // RRSP -> TFSA top-up: pull extra RRSP (beyond spending need) and move it into TFSA,
-    // for the first few retirement years, up to a per-person annual limit.
-    const topUpLimit = num($('#rrspToTfsa').value)*n;
-    const rrspLeftAfterSpend = Math.max(0, rrspAvail-rrspUsed);
-    const topUp = (mandatory===0 && age<mandAge) ? Math.min(rrspLeftAfterSpend, topUpLimit) : 0;
-
-    const rrspTaxable = mandatory + rrspUsed + topUp;
+    const rrspTaxable = mandatory + rrspUsed;
 
     // OAS clawback per person
     let claw=0;
@@ -378,7 +397,7 @@ function run(){
 
     cash = (cashAvail-cashUsed)*(1+blend);
     tfsa = (tfsa-tfsaUsed+topUp)*(1+blend);
-    rrsp = (rrspAvail-rrspUsed-topUp)*(1+blend);
+    rrsp = (rrspAvail-rrspUsed)*(1+blend);
 
     let assetVal=0;
     props.forEach(pr=>{
@@ -399,10 +418,9 @@ function run(){
 
 function fmt(v){ return v==null?'':Math.round(v).toLocaleString(undefined,{maximumFractionDigits:0}); }
 function render(rows){
-  const last=rows[rows.length-1], first=rows[0];
+  const first=rows[0];
   let html=`<div class="summary">
-    <div class="stat"><b>${fmt(first.total)}</b><span>Total net worth, age ${first.age}</span></div>
-    <div class="stat"><b>${fmt(last.total)}</b><span>Total net worth, age ${last.age}</span></div>
+    <div class="stat"><b>${fmt(first.total)}</b><span>Total net worth at retirement, age ${first.age}</span></div>
     <div class="stat"><b>${fmt(Math.max(...rows.map(r=>r.tax)))}</b><span>Highest single-year tax</span></div>
   </div>`;
   const cols=[['age','Age'],['rrspStart','RRSP Start'],['tfsaStart','TFSA Start'],['cashStart','Cash Start'],
