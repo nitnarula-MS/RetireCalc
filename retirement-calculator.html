@@ -27,7 +27,8 @@
 html{scroll-padding-top:env(safe-area-inset-top,0px);}
 *{box-sizing:border-box;}
 body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;font-size:14px;line-height:1.4;}
-.wrap{max-width:1000px;margin:0 auto;padding:20px 16px 60px;}
+.wrap{width:100%;margin:0;padding:20px 20px 60px;box-sizing:border-box;}
+.forms{max-width:1000px;margin:0 auto;}
 h1{font-size:20px;margin:0 0 4px;color:var(--accent);}
 .tag{color:var(--sub);font-size:12px;margin-bottom:18px;}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px;}
@@ -48,7 +49,6 @@ th,td{border:1px solid var(--line);padding:5px 8px;text-align:right;white-space:
 th{background:var(--out);position:sticky;top:0;color:var(--text);font-size:10.5px;}
 td:first-child,th:first-child{text-align:center;position:sticky;left:0;background:var(--card);}
 .tblwrap{overflow-x:auto;max-height:70vh;overflow-y:auto;border:1px solid var(--line);border-radius:8px;}
-#results{max-width:none;width:100vw;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);padding:0 16px;box-sizing:border-box;}
 .neg{color:var(--danger);}
 .summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px;}
 .stat{background:var(--out);border-radius:8px;padding:10px;}
@@ -58,11 +58,14 @@ td:first-child,th:first-child{text-align:center;position:sticky;left:0;backgroun
 .row.tot .lbl{color:var(--accent2);font-weight:600;}
 .totline{font-size:12.5px;margin-top:6px;padding-top:8px;border-top:1px solid var(--line);}
 .totline b{color:var(--accent);}
+button.sec{background:transparent;color:var(--accent);border:1px solid var(--accent);margin-left:8px;}
+button.sec:hover{background:var(--grey);}
 details summary{cursor:pointer;font-size:12px;color:var(--sub);margin-bottom:8px;}
 </style>
 </head>
 <body>
 <div class="wrap">
+<div class="forms">
 <h1>Retirement &amp; Net Worth Calculator</h1>
 <div class="tag">Fill in the sections below, then press Calculate. Nothing is saved anywhere — it's all computed in your browser.</div>
 
@@ -75,6 +78,7 @@ details summary{cursor:pointer;font-size:12px;color:var(--sub);margin-bottom:8px
 <div class="row" id="pplHead2"><span></span><span></span><span></span><span></span></div>
 <div class="row"><span class="lbl">Current age</span><input class="p" data-f="age" type="number"><input class="p" data-f="age" type="number"><input class="p" data-f="age" type="number"></div>
 <div class="row"><span class="lbl">Retirement age</span><input class="p" data-f="ret" type="number"><input class="p" data-f="ret" type="number"><input class="p" data-f="ret" type="number"></div>
+<div class="row"><span class="lbl">Year you started working/living in Canada (blank = since age 18)</span><input class="p" data-f="arr" type="number" placeholder="e.g. 2005"><input class="p" data-f="arr" type="number" placeholder="e.g. 2005"><input class="p" data-f="arr" type="number" placeholder="e.g. 2005"></div>
 </div>
 
 <div class="card">
@@ -154,28 +158,32 @@ details summary{cursor:pointer;font-size:12px;color:var(--sub);margin-bottom:8px
 <label class="lbl">Monthly spending in retirement, today's $ <input id="spend" type="number"></label>
 <label class="lbl">Inflation (%/yr) <input id="infl" type="number" value="2.5"></label>
 <label class="lbl">Blended return during retirement (%/yr) <input id="retRate" type="number" value="6"></label>
-<label class="lbl">RRSP mandatory full-withdrawal age <input id="mandAge" type="number" value="71"></label>
+<label class="lbl">Withdraw ALL RRSP by age <input id="drainAge" type="number" value="70"></label>
+<label class="lbl">RRSP legal conversion age (hard cap) <input id="mandAge" type="number" value="71"></label>
 <label class="lbl">RRSP→TFSA top-up per person ($/yr) <input id="rrspToTfsa" type="number" value="7000"></label>
-<label class="lbl">Tax-efficient RRSP ceiling, per person ($/yr taxable income) <input id="rrspCeiling" type="number" value="53891"></label>
 </div>
-<div class="note">Withdrawal order: RRSP first, then Cash tops up any shortfall, then TFSA is tapped last. Each year, RRSP withdrawals are topped up (beyond what's needed for spending) to fill the low-tax bracket ceiling set above — keeping that year's tax at or near its minimum — unless that's not enough to fully drain the RRSP by the mandatory age, in which case the pace needed to finish on time takes priority instead. Any amount pulled beyond spending needs is sheltered in TFSA first (up to the per-person annual limit), then banked in Cash. TFSA and Cash withdrawals are never taxed; once RRSP is fully drawn down, only CPP and OAS (after any clawback) remain taxable.</div>
+<div class="note">Plan: RRSP is fully withdrawn by the age above, spread evenly so every year's taxable income sits at the lowest level that still drains it in time (the app solves for that level automatically and shows it in the summary). Each year's RRSP withdrawal goes first to the TFSA top-up (up to the limit above), then to spending. Any spending or major-expense gap is paid from Cash, then any extra RRSP, then TFSA last — major expenses never push RRSP withdrawals (and tax) higher. Cash and TFSA withdrawals are never taxed; RRSP withdrawals, CPP, OAS (after clawback) and held-rental income are. Tax brackets and the OAS clawback threshold are indexed to inflation.</div>
 </div>
 
 <div class="card">
 <h2>CPP &amp; OAS</h2>
 <div class="row head"><span></span><span>Person 1</span><span>Person 2</span><span>Person 3</span></div>
-<div class="row"><span class="lbl">CPP monthly at 65 ($)</span><input class="p" data-f="cppAmt" type="number" value="925"><input class="p" data-f="cppAmt" type="number" value="925"><input class="p" data-f="cppAmt" type="number" value="925"></div>
+<div class="row"><span class="lbl">CPP monthly at 65 for a full 39-yr history ($)</span><input class="p" data-f="cppAmt" type="number" value="925"><input class="p" data-f="cppAmt" type="number" value="925"><input class="p" data-f="cppAmt" type="number" value="925"></div>
 <div class="row"><span class="lbl">CPP start age</span><input class="p" data-f="cppStart" type="number" value="65"><input class="p" data-f="cppStart" type="number" value="65"><input class="p" data-f="cppStart" type="number" value="65"></div>
-<div class="row"><span class="lbl">OAS monthly at 65 ($)</span><input class="p" data-f="oasAmt" type="number" value="752"><input class="p" data-f="oasAmt" type="number" value="752"><input class="p" data-f="oasAmt" type="number" value="752"></div>
+<div class="row"><span class="lbl">OAS monthly at 65, full 40-yr residence ($)</span><input class="p" data-f="oasAmt" type="number" value="752"><input class="p" data-f="oasAmt" type="number" value="752"><input class="p" data-f="oasAmt" type="number" value="752"></div>
 <div class="row"><span class="lbl">OAS start age</span><input class="p" data-f="oasStart" type="number" value="65"><input class="p" data-f="oasStart" type="number" value="65"><input class="p" data-f="oasStart" type="number" value="65"></div>
 <div class="grid" style="grid-template-columns:1fr 1fr;gap:8px;margin-top:6px;">
 <label class="lbl">OAS clawback threshold ($) <input id="oasThresh" type="number" value="95323"></label>
 <label class="lbl">OAS clawback rate (%) <input id="oasClawRate" type="number" value="15"></label>
 </div>
-<div class="note">CPP is never income-tested. OAS is, per person, above the threshold. Combined federal+Ontario 2026 approximate tax brackets are built in (income split evenly across the household, mimicking pension splitting) — not a tax return, a planning estimate.</div>
+<div class="row tot"><span class="lbl">CPP monthly, adjusted for years in Canada ($ @ start age)</span><div class="out" id="cppAdj0">—</div><div class="out" id="cppAdj1">—</div><div class="out" id="cppAdj2">—</div></div>
+<div class="row tot"><span class="lbl">OAS monthly, adjusted for years in Canada ($ @ start age)</span><div class="out" id="oasAdj0">—</div><div class="out" id="oasAdj1">—</div><div class="out" id="oasAdj2">—</div></div>
+<div class="row tot"><span class="lbl">Years counted: CPP (of 39) / OAS (of 40)</span><div class="out" id="yrsAdj0">—</div><div class="out" id="yrsAdj1">—</div><div class="out" id="yrsAdj2">—</div></div>
+<div class="note">CPP is pro-rated by contribution years (full pension needs about 39 years of contributions from 18 to retirement); starting before 65 cuts it 0.6%/month (to age 60), after 65 raises it 0.7%/month (to age 70). OAS needs 10+ years of Canadian residence after 18, is pro-rated by years/40, deferral past 65 adds 0.6%/month (to age 70), and it rises 10% at 75. Enter your My Service Canada estimate at a full history if you have one. CPP is never income-tested. OAS is, per person, above the threshold. Combined federal+Ontario 2026 approximate tax brackets are built in (income split evenly across the household, mimicking pension splitting) — not a tax return, a planning estimate.</div>
 </div>
 
-<button onclick="run()">Calculate</button>
+<button onclick="run()">Calculate</button><button class="sec" onclick="resetAll()">Reset</button>
+</div>
 
 <div id="results" style="margin-top:18px;"></div>
 </div>
@@ -196,7 +204,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   $('#npeople').dispatchEvent(new Event('change'));
   $('#nexp').dispatchEvent(new Event('change'));
   $('#nprop').dispatchEvent(new Event('change'));
-  updateProjected();
+  updateProjected(); updateBenefits();
 });
 
 function fmtMoney(v){ return '$'+Math.round(v).toLocaleString(undefined,{maximumFractionDigits:0}); }
@@ -218,8 +226,8 @@ function updateProjected(){
   const respV=fv(num($('#respBal').value),num($('#respPmt').value),num($('#respRate').value),num($('#respYrs').value));
   $('#respTotal').textContent=fmtMoney(respV);
 }
-document.addEventListener('input', e=>{ if(e.target.closest('.card')) updateProjected(); });
-document.addEventListener('change', e=>{ if(e.target.id==='npeople') updateProjected(); });
+document.addEventListener('input', e=>{ if(e.target.closest('.card')){ updateProjected(); updateBenefits(); } });
+document.addEventListener('change', e=>{ if(e.target.id==='npeople'){ updateProjected(); updateBenefits(); } });
 
 function num(v){ const n=parseFloat(v); return isNaN(n)?0:n; }
 function personVals(field, idx){ // idx 0,1,2
@@ -246,195 +254,193 @@ function taxFor(income){
   return b[1]+(income-b[0])*b[2];
 }
 
-function run(){
-  const n = +$('#npeople').value;
-  const persons=[];
-  for(let i=0;i<n;i++){
-    persons.push({
-      age: personVals('age',i), ret: personVals('ret',i),
-      rrspBal: personVals('rrspBal',i), rrspPmt: personVals('rrspPmt',i), rrspRate: personVals('rrspRate',i), rrspYrs: personVals('rrspYrs',i),
-      tfsaBal: personVals('tfsaBal',i), tfsaPmt: personVals('tfsaPmt',i), tfsaRate: personVals('tfsaRate',i), tfsaYrs: personVals('tfsaYrs',i),
-      cashBal: personVals('cashBal',i), cashPmt: personVals('cashPmt',i), cashRate: personVals('cashRate',i), cashYrs: personVals('cashYrs',i),
-      cppAmt: personVals('cppAmt',i), cppStart: personVals('cppStart',i), oasAmt: personVals('oasAmt',i), oasStart: personVals('oasStart',i),
-    });
+const CUR_YEAR=new Date().getFullYear();
+function getPerson(i){
+  const g=f=>personVals(f,i);
+  return {age:g('age'),ret:g('ret'),arr:g('arr'),
+    rrspBal:g('rrspBal'),rrspPmt:g('rrspPmt'),rrspRate:g('rrspRate'),rrspYrs:g('rrspYrs'),
+    tfsaBal:g('tfsaBal'),tfsaPmt:g('tfsaPmt'),tfsaRate:g('tfsaRate'),tfsaYrs:g('tfsaYrs'),
+    cashBal:g('cashBal'),cashPmt:g('cashPmt'),cashRate:g('cashRate'),cashYrs:g('cashYrs'),
+    cppAmt:g('cppAmt'),cppStart:g('cppStart'),oasAmt:g('oasAmt'),oasStart:g('oasStart')};
+}
+function benefit(p){
+  const base=Math.max(18, p.arr>0 ? p.age-(CUR_YEAR-p.arr) : 18);
+  const cppYears=Math.max(0,Math.min(39,Math.floor(p.ret-base)));
+  const cs=Math.min(70,Math.max(60,p.cppStart||65));
+  const cppAdj=cs<65 ? 1-0.006*12*(65-cs) : 1+0.007*12*(cs-65);
+  const os=Math.min(70,Math.max(65,p.oasStart||65));
+  const resYears=Math.max(0,Math.min(40,Math.floor(os-base)));
+  const oasFrac=resYears>=10 ? resYears/40 : 0;
+  return {cppYears,cs,cppMonthly:p.cppAmt*(cppYears/39)*cppAdj,
+          os,resYears,oasMonthly:p.oasAmt*oasFrac*(1+0.006*12*(os-65))};
+}
+function updateBenefits(){
+  const n=+$('#npeople').value;
+  for(let i=0;i<3;i++){
+    const c=$('#cppAdj'+i), o=$('#oasAdj'+i), y=$('#yrsAdj'+i);
+    if(i>=n){ c.textContent=o.textContent=y.textContent='—'; continue; }
+    const b=benefit(getPerson(i));
+    c.textContent=fmtMoney(b.cppMonthly)+' @ '+b.cs;
+    o.textContent=b.oasMonthly>0 ? fmtMoney(b.oasMonthly)+' @ '+b.os : 'No OAS (<10 yrs)';
+    y.textContent=b.cppYears+' / '+b.resYears;
   }
-  if(n===0){ $('#results').innerHTML='<div class="card">Add at least 1 person to run a projection.</div>'; return; }
-  const clock = persons[0].age; // person1 = household clock
+}
+function taxIdx(income,f){ return taxFor(income/f)*f; }
 
-  let rrsp=0,tfsa=0,cash=0;
+function resetAll(){
+  $$('input').forEach(el=>{ el.value=el.defaultValue; });
+  $$('select').forEach(el=>{ const o=[...el.options].findIndex(x=>x.defaultSelected); el.selectedIndex=o<0?0:o; });
+  ['#npeople','#nexp','#nprop'].forEach(sel=>$(sel).dispatchEvent(new Event('change')));
+  updateProjected(); updateBenefits();
+  $('#results').innerHTML='';
+  window.scrollTo(0,0);
+}
+
+function run(){
+  const n=+$('#npeople').value;
+  if(n===0){ $('#results').innerHTML='<div class="card">Add at least 1 person to run a projection.</div>'; return; }
+  const persons=[];
+  for(let i=0;i<n;i++){ const p=getPerson(i); p.b=benefit(p); persons.push(p); }
+  const clock=persons[0].age; // person 1 = household clock
+
+  let rrsp0=0,tfsa0=0,cash0=0;
   persons.forEach(p=>{
-    rrsp+=fv(p.rrspBal,p.rrspPmt,p.rrspRate,p.rrspYrs);
-    tfsa+=fv(p.tfsaBal,p.tfsaPmt,p.tfsaRate,p.tfsaYrs);
-    cash+=fv(p.cashBal,p.cashPmt,p.cashRate,p.cashYrs);
+    rrsp0+=fv(p.rrspBal,p.rrspPmt,p.rrspRate,p.rrspYrs);
+    tfsa0+=fv(p.tfsaBal,p.tfsaPmt,p.tfsaRate,p.tfsaYrs);
+    cash0+=fv(p.cashBal,p.cashPmt,p.cashRate,p.cashYrs);
   });
 
   const infl=num($('#infl').value)/100, blend=num($('#retRate').value)/100;
   const spend0=num($('#spend').value)*12;
-  const mandAge=num($('#mandAge').value);
+  const mandAge=num($('#mandAge').value)||71;
+  const drainEff=Math.min(num($('#drainAge').value)||70, mandAge);
   const oasThresh=num($('#oasThresh').value), oasClawRate=num($('#oasClawRate').value)/100;
+  const topLimit=num($('#rrspToTfsa').value)*n;
 
-  // RESP
-  const respBal=fv(num($('#respBal').value),num($('#respPmt').value),num($('#respRate').value),num($('#respYrs').value));
-  const respAge = clock + num($('#respYrs').value);
+  const respYrs=num($('#respYrs').value);
+  const respBal=fv(num($('#respBal').value),num($('#respPmt').value),num($('#respRate').value),respYrs);
+  const respAge=clock+respYrs;
 
-  // Major expenses
   const nexp=+$('#nexp').value, exps=[];
   for(let i=0;i<nexp;i++){
     const yrs=num($$('.e[data-f="yrs"]')[i].value), amt=num($$('.e[data-f="amt"]')[i].value);
-    exps.push({age: clock+yrs, amt: amt*Math.pow(1+infl,yrs)});
+    exps.push({age:clock+yrs, amt:amt*Math.pow(1+infl,yrs)});
   }
 
-  // Properties
   const nprop=+$('#nprop').value, salesCost=num($('#salesCost').value)/100, props=[];
   for(let i=0;i<nprop;i++){
-    const price=num($$('.pr[data-f="price"]')[i].value), mort=num($$('.pr[data-f="mort"]')[i].value),
-      myrs=num($$('.pr[data-f="myrs"]')[i].value), mrate=num($$('.pr[data-f="mrate"]')[i].value),
-      mpmt=num($$('.pr[data-f="mpmt"]')[i].value), rent=num($$('.pr[data-f="rent"]')[i].value),
-      sellStr=$$('.pr[data-f="sell"]')[i].value, appr=num($$('.pr[data-f="appr"]')[i].value)/100;
-    const sell = sellStr===''?null:num(sellStr);
-    props.push({price,mort,myrs,mrate,mpmt,rent,sell,appr, sellAge: sell===null?null:clock+sell});
+    const f=k=>$$(`.pr[data-f="${k}"]`)[i].value;
+    const sellStr=f('sell'), sell=sellStr===''?null:num(sellStr);
+    props.push({price:num(f('price')),mort:num(f('mort')),myrs:num(f('myrs')),mrate:num(f('mrate')),
+      mpmt:num(f('mpmt')),rent:num(f('rent')),sell,appr:num(f('appr'))/100,sellAge:sell===null?null:clock+sell});
   }
+  const saleNet=pr=>Math.max(0,pr.price*Math.pow(1+pr.appr,pr.sell)-mortBal(pr.mort,pr.mrate,pr.mpmt,pr.myrs,pr.sell))*(1-salesCost);
 
-  const startAge = Math.min(...persons.map(p=>p.ret));
+  const startAge=Math.min(...persons.map(p=>p.ret));
+  // roll pre-retirement events into starting cash, grown at the blended return
+  props.forEach(pr=>{ if(pr.sellAge!==null && pr.sellAge<startAge) cash0+=saleNet(pr)*Math.pow(1+blend,startAge-pr.sellAge); });
+  if(respYrs && respAge<startAge) cash0+=respBal*Math.pow(1+blend,startAge-respAge);
+  exps.forEach(e=>{ if(e.age<startAge) cash0-=e.amt*Math.pow(1+blend,startAge-e.age); });
 
-  // pre-retirement roll-ins: property sales, RESP, expenses before startAge, grown at blend
-  props.forEach(pr=>{
-    if(pr.sellAge!==null && pr.sellAge<startAge){
-      const mb=mortBal(pr.mort,pr.mrate,pr.mpmt,pr.myrs,pr.sell);
-      const val=pr.price*Math.pow(1+pr.appr,pr.sell);
-      const net=Math.max(0,val-mb)*(1-salesCost);
-      cash += net*Math.pow(1+blend, startAge-pr.sellAge);
+  // One full projection for a given RRSP taxable-income target L (per person, today's $).
+  function sim(L){
+    let rrsp=rrsp0, tfsa=tfsa0, cash=cash0, forced=0;
+    const rows=[];
+    for(let age=startAge; age<=95; age++){
+      const t=age-clock, inflT=Math.pow(1+infl,t);
+      const rrspStart=rrsp, tfsaStart=tfsa, cashStart=cash;
+
+      let oasGross=0, cppInc=0; const pO=[], pC=[];
+      persons.forEach(p=>{
+        const pAge=p.age+t, b=p.b;
+        const o=pAge>=b.os ? b.oasMonthly*12*inflT*(pAge>=75?1.1:1) : 0;
+        const c=pAge>=b.cs ? b.cppMonthly*12*inflT : 0;
+        pO.push(o); pC.push(c); oasGross+=o; cppInc+=c;
+      });
+      let saleProceeds=0, heldRent=0;
+      props.forEach(pr=>{
+        if(pr.sellAge===age) saleProceeds+=saleNet(pr);
+        if(pr.sellAge===null) heldRent+=pr.rent*12*inflT-(t<pr.myrs?pr.mpmt*12:0);
+      });
+      const respProceeds=(respYrs && respAge===age)?respBal:0;
+      let majExp=0; exps.forEach(e=>{ if(e.age===age) majExp+=e.amt; });
+      const spend=spend0*inflT;
+      const netNeed=spend-oasGross-cppInc-heldRent+majExp-respProceeds;
+
+      // RRSP plan: fill taxable income up to L each year; whatever is left is taken in the final year.
+      const room=Math.max(0, L*inflT*n-(cppInc+oasGross+heldRent));
+      let W=0;
+      if(rrsp>0){
+        if(age>=drainEff){ W=rrsp; forced+=Math.max(0,rrsp-room); }
+        else W=Math.min(rrsp,room);
+      }
+      const topUp=Math.min(W,topLimit);             // TFSA top-up first, every year
+      const wForSpend=W-topUp;
+      const need=Math.max(0,netNeed);
+      const fromW=Math.min(need,wForSpend);
+      let rem=need-fromW;
+      const cashAvail=cash+saleProceeds+(wForSpend-fromW)+Math.max(0,-netNeed);
+      const cashUsed=Math.min(rem,cashAvail); rem-=cashUsed;     // gap from Cash...
+      const extraRrsp=Math.min(rem,rrsp-W); rem-=extraRrsp;      // ...then more RRSP if Cash is gone
+      const tfsaUsed=Math.min(rem,tfsa); rem-=tfsaUsed;           // ...TFSA last
+      const shortfall=rem;
+      const rrspUsed=W+extraRrsp;
+
+      let claw=0;
+      const shared=(rrspUsed+heldRent)/n;
+      persons.forEach((p,i)=>{ claw+=Math.min(pO[i],Math.max(0,oasClawRate*(pC[i]+pO[i]+shared-oasThresh*inflT))); });
+      const oasAfter=oasGross-claw;
+      const taxableIncome=rrspUsed+oasAfter+cppInc+heldRent;
+      const tax=taxIdx(taxableIncome/n,inflT)*n;
+
+      cash=(cashAvail-cashUsed)*(1+blend);
+      tfsa=(tfsa-tfsaUsed+topUp)*(1+blend);
+      rrsp=(rrsp-rrspUsed)*(1+blend);
+
+      let assetVal=0;
+      props.forEach(pr=>{
+        if(pr.sellAge!==null && age>=pr.sellAge) return;
+        assetVal+=pr.price*Math.pow(1+pr.appr,t)-(t<pr.myrs?mortBal(pr.mort,pr.mrate,pr.mpmt,pr.myrs,t):0);
+      });
+      const cashValue=cash+tfsa+rrsp;
+      rows.push({age,rrspStart,tfsaStart,cashStart,saleProceeds,heldRent,respProceeds,majExp,spend,
+        oasGross,claw,oasAfter,cppInc,netNeed,rrspTaxable:rrspUsed,topUp,cashUsed,tfsaUsed,
+        taxableIncome,tax,netAfterTax:spend-tax,shortfall,
+        rrspEnd:rrsp,tfsaEnd:tfsa,cashEnd:cash,cashValue,assetVal,total:cashValue+assetVal});
     }
-  });
-  if(num($('#respYrs').value) && respAge<startAge) cash += respBal*Math.pow(1+blend,startAge-respAge);
-  exps.forEach(e=>{ if(e.age<startAge) cash -= e.amt*Math.pow(1+blend,startAge-e.age); });
-
-  let mandatoryDone=false;
-  const rows=[];
-  for(let age=startAge; age<=95; age++){
-    const t=age-clock;
-    const rrspStart=rrsp, tfsaStart=tfsa, cashStart=cash;
-    const inflT=Math.pow(1+infl,t);
-
-    let oasGross=0, cppInc=0;
-    const personOas=[], personCpp=[];
-    persons.forEach(p=>{
-      const pAge=p.age+t;
-      const o = pAge>=p.oasStart ? p.oasAmt*12*inflT : 0;
-      const c = pAge>=p.cppStart ? p.cppAmt*12*inflT : 0;
-      personOas.push(o); personCpp.push(c);
-      oasGross+=o; cppInc+=c;
-    });
-
-    let saleProceeds=0;
-    props.forEach(pr=>{
-      if(pr.sellAge===age){
-        const mb=mortBal(pr.mort,pr.mrate,pr.mpmt,pr.myrs,pr.sell);
-        const val=pr.price*Math.pow(1+pr.appr,pr.sell);
-        saleProceeds += Math.max(0,val-mb)*(1-salesCost);
-      }
-    });
-    let heldRent=0;
-    props.forEach(pr=>{
-      if(pr.sellAge===null){
-        const rentInc=pr.rent*12*inflT;
-        const pmt = t<pr.myrs ? pr.mpmt*12 : 0;
-        heldRent += rentInc-pmt;
-      }
-    });
-    let respProceeds = (num($('#respYrs').value) && respAge===age) ? respBal : 0;
-    let majExp=0; exps.forEach(e=>{ if(e.age===age) majExp+=e.amt; });
-
-    const spend = spend0*inflT;
-    const mandatory = (!mandatoryDone && age>=mandAge) ? rrsp : 0;
-    if(mandatory>0) mandatoryDone=true;
-
-    const netNeed = spend - oasGross - cppInc - heldRent + majExp - respProceeds;
-    const rrspAvail = mandatory>0 ? 0 : rrsp;
-
-    // RRSP is withdrawn first. Each year it's topped up to fill the low-tax bracket (so tax
-    // stays at or near its minimum) — unless that's not enough to fully drain the RRSP by the
-    // mandatory age, in which case the straight-line pace-to-deplete-by-71 amount wins instead,
-    // even if that pushes into a higher bracket for a year.
-    const ceiling = num($('#rrspCeiling').value);
-    const minRequired = (mandatory===0 && rrspAvail>0 && age<mandAge) ? rrspAvail/Math.max(1,mandAge-age) : 0;
-    const roomInLowBracket = Math.max(0, ceiling*n - (cppInc+oasGross+heldRent));
-    const topUpLimit = num($('#rrspToTfsa').value)*n;
-
-    // Priority 1: cover this year's spending need from RRSP.
-    const rrspForSpend = Math.min(Math.max(netNeed,0), rrspAvail);
-    const remainingAfterSpend = rrspAvail - rrspForSpend;
-    // Priority 2: the RRSP->TFSA top-up happens every year for sure, up to the per-person limit,
-    // ahead of any tax-bracket optimization.
-    const topUp = Math.min(remainingAfterSpend, topUpLimit);
-    const remainingAfterTopUp = remainingAfterSpend - topUp;
-    // Priority 3: only beyond that, draw further (into Cash) if needed to fill the low-tax
-    // bracket or to stay on pace to fully deplete the RRSP by the mandatory age.
-    const target = (mandatory===0 && rrspAvail>0 && age<mandAge) ? Math.max(minRequired, Math.min(roomInLowBracket, rrspAvail)) : 0;
-    const extraToCash = Math.min(remainingAfterTopUp, Math.max(0, target-rrspForSpend-topUp));
-    const rrspUsed = rrspForSpend+topUp+extraToCash;
-
-    // Any spending need RRSP couldn't cover (e.g. RRSP already depleted) comes from Cash, then TFSA.
-    const remAfterRrsp = Math.max(0, netNeed-rrspForSpend);
-    const cashAvail = cash + saleProceeds + mandatory + extraToCash;
-    const cashUsed = Math.min(remAfterRrsp, cashAvail);
-    const remAfterCash = Math.max(0, remAfterRrsp-cashAvail);
-    const tfsaUsed = Math.min(remAfterCash, tfsa);
-
-    const rrspTaxable = mandatory + rrspUsed;
-
-    // OAS clawback per person
-    let claw=0;
-    const shared=(rrspTaxable+heldRent)/n;
-    persons.forEach((p,i)=>{
-      const inc=personCpp[i]+personOas[i]+shared;
-      claw += Math.min(personOas[i], Math.max(0, oasClawRate*(inc-oasThresh)));
-    });
-    const oasAfter=oasGross-claw;
-    const taxableIncome = rrspTaxable+oasAfter+cppInc+heldRent;
-    const tax = n>0 ? taxFor(taxableIncome/n)*n : 0;
-    const netAfterTax = spend - tax;
-
-    cash = (cashAvail-cashUsed)*(1+blend);
-    tfsa = (tfsa-tfsaUsed+topUp)*(1+blend);
-    rrsp = (rrspAvail-rrspUsed)*(1+blend);
-
-    let assetVal=0;
-    props.forEach(pr=>{
-      const include = pr.sellAge===null ? 1 : (age<pr.sellAge?1:0);
-      if(!include) return;
-      const val=pr.price*Math.pow(1+pr.appr,t);
-      const mb=t<pr.myrs?mortBal(pr.mort,pr.mrate,pr.mpmt,pr.myrs,t):0;
-      assetVal += val-mb;
-    });
-    const cashValue=cash+tfsa+rrsp;
-    rows.push({age,saleProceeds,heldRent,respProceeds,majExp,spend,oasGross,claw,oasAfter,cppInc,
-      mandatory,netNeed,topUp,rrspTaxable,taxableIncome,tax,netAfterTax,
-      rrspStart,rrspEnd:rrsp,tfsaStart,tfsaEnd:tfsa,cashStart,cashEnd:cash,
-      cashValue,assetVal,total:cashValue+assetVal});
+    return {rows,forced};
   }
-  render(rows);
+
+  // Find the lowest taxable-income level that still drains the RRSP by the target age.
+  let lo=0, hi=3e6;
+  for(let k=0;k<50;k++){ const mid=(lo+hi)/2; if(sim(mid).forced<=1) hi=mid; else lo=mid; }
+  render(sim(hi).rows, hi);
 }
 
 function fmt(v){ return v==null?'':Math.round(v).toLocaleString(undefined,{maximumFractionDigits:0}); }
-function render(rows){
+function render(rows,L){
   const first=rows[0];
+  const totalTax=rows.reduce((a,r)=>a+r.tax,0);
   let html=`<div class="summary">
     <div class="stat"><b>${fmt(first.total)}</b><span>Total net worth at retirement, age ${first.age}</span></div>
+    <div class="stat"><b>${fmt(L)}</b><span>RRSP plan: target taxable income per person/yr (today's $)</span></div>
     <div class="stat"><b>${fmt(Math.max(...rows.map(r=>r.tax)))}</b><span>Highest single-year tax</span></div>
+    <div class="stat"><b>${fmt(totalTax)}</b><span>Total tax over the projection</span></div>
   </div>`;
   const cols=[['age','Age'],['rrspStart','RRSP Start'],['tfsaStart','TFSA Start'],['cashStart','Cash Start'],
     ['saleProceeds','Sale Proceeds'],['heldRent','Held Rent Net'],['respProceeds','RESP'],['majExp','Major Exp'],
     ['spend','Withdrawal Needed'],['oasGross','OAS Gross'],['claw','OAS Clawback'],['oasAfter','OAS After Claw'],
-    ['cppInc','CPP'],['mandatory','Mandatory RRSP'],['netNeed','Net Withdrawal Req'],['topUp','RRSP→TFSA Top-Up'],['rrspTaxable','RRSP Taxable'],
-    ['taxableIncome','Taxable Income'],['tax','Tax'],['netAfterTax','Net After Tax'],
+    ['cppInc','CPP'],['netNeed','Net Need (after CPP/OAS/rent)'],['rrspTaxable','RRSP Withdrawal (taxable)'],
+    ['topUp','RRSP→TFSA Top-Up'],['cashUsed','Cash Used'],['tfsaUsed','TFSA Used'],
+    ['taxableIncome','Taxable Income'],['tax','Tax'],['netAfterTax','Net After Tax'],['shortfall','Unfunded Shortfall'],
     ['rrspEnd','RRSP End'],['tfsaEnd','TFSA End'],['cashEnd','Cash End'],
     ['cashValue','Cash Value End'],['assetVal','Asset Value End'],['total','Total Net Worth End']];
-  html+='<div class="tblwrap"><table><thead><tr>'+cols.map(c=>`<th>${c[1]}</th>`).join('')+'</tr></thead><tbody>';
+  const activeCols=cols.filter(c=>c[0]==='age'||rows.some(r=>Math.round(r[c[0]]||0)!==0));
+  html+='<div class="tblwrap"><table><thead><tr>'+activeCols.map(c=>`<th>${c[1]}</th>`).join('')+'</tr></thead><tbody>';
   rows.forEach(r=>{
-    html+='<tr>'+cols.map(c=>{
+    html+='<tr>'+activeCols.map(c=>{
       const v=r[c[0]];
-      const cls = (typeof v==='number' && v<0) ? ' class="neg"':'';
+      const cls=(typeof v==='number'&&v<0)?' class="neg"':'';
       return `<td${cls}>${c[0]==='age'?v:fmt(v)}</td>`;
     }).join('')+'</tr>';
   });
